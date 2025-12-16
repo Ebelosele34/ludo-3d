@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Ludo Royale 3D</title>
+<style>
+    body {
+        margin: 0;
+        overflow: hidden;
+        font-family: "Segoe UI", sans-serif;
+        background: radial-gradient(circle at top, #1e3c72, #2a5298);
+        color: white;
+    }
+    #ui {
+        position: absolute;
+        top: 15px;
+        left: 15px;
+        background: rgba(0,0,0,0.45);
+        padding: 15px;
+        border-radius: 10px;
+        width: 260px;
+    }
+    button {
+        width: 100%;
+        padding: 10px;
+        margin-top: 10px;
+        border: none;
+        border-radius: 8px;
+        background: linear-gradient(45deg,#ff9800,#ffc107);
+        font-size: 16px;
+        cursor: pointer;
+        font-weight: bold;
+    }
+    button:hover {
+        transform: scale(1.03);
+    }
+</style>
+</head>
+<body>
+
+<div id="ui">
+    <h2>🎲 Ludo Royale 3D</h2>
+    <p id="turn">Turn: Red</p>
+    <p id="dice">Dice: -</p>
+    <button onclick="rollDice()">Roll Dice</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+
+<script>
+/* ---------- SCENE ---------- */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x102030);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.1, 1000);
+camera.position.set(0, 25, 30);
+camera.lookAt(0,0,0);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+/* ---------- LIGHTS ---------- */
+scene.add(new THREE.AmbientLight(0xffffff,0.6));
+const dirLight = new THREE.DirectionalLight(0xffffff,0.8);
+dirLight.position.set(20,40,20);
+scene.add(dirLight);
+
+/* ---------- BOARD ---------- */
+const board = new THREE.Mesh(
+    new THREE.BoxGeometry(20,1,20),
+    new THREE.MeshStandardMaterial({color:0xf5f5f5})
+);
+scene.add(board);
+
+/* ---------- TILES ---------- */
+const tiles = [];
+const tilePositions = [];
+const tileGeo = new THREE.BoxGeometry(1.5,0.3,1.5);
+const tileMat = new THREE.MeshStandardMaterial({color:0xcccccc});
+
+for(let i=0;i<40;i++){
+    const tile = new THREE.Mesh(tileGeo,tileMat.clone());
+    const angle = (i/40)*Math.PI*2;
+    tile.position.set(Math.cos(angle)*8,0.7,Math.sin(angle)*8);
+    scene.add(tile);
+    tiles.push(tile);
+    tilePositions.push(tile.position.clone());
+}
+
+/* ---------- TOKENS ---------- */
+const colors = {
+    Red:0xff4444,
+    Blue:0x4488ff,
+    Green:0x44ff88,
+    Yellow:0xffdd44
+};
+
+const players = Object.keys(colors);
+let currentPlayer = 0;
+let diceValue = 0;
+
+const tokens = [];
+
+players.forEach((p,pi)=>{
+    const token = new THREE.Mesh(
+        new THREE.SphereGeometry(0.6,32,32),
+        new THREE.MeshStandardMaterial({color:colors[p]})
+    );
+    token.userData = {player:p, index:-1};
+    token.position.set(-6+pi*4,1,0);
+    scene.add(token);
+    tokens.push(token);
+});
+
+/* ---------- GAME LOGIC ---------- */
+function rollDice(){
+    diceValue = Math.floor(Math.random()*6)+1;
+    document.getElementById("dice").innerText = "Dice: " + diceValue;
+
+    const token = tokens[currentPlayer];
+
+    if(token.userData.index === -1 && diceValue !== 6){
+        nextTurn();
+        return;
+    }
+
+    if(token.userData.index === -1){
+        token.userData.index = 0;
+    } else {
+        token.userData.index = (token.userData.index + diceValue) % tilePositions.length;
+    }
+
+    token.position.copy(tilePositions[token.userData.index]).add(new THREE.Vector3(0,0.8,0));
+
+    if(diceValue !== 6) nextTurn();
+}
+
+function nextTurn(){
+    currentPlayer = (currentPlayer+1)%players.length;
+    document.getElementById("turn").innerText = "Turn: " + players[currentPlayer];
+}
+
+/* ---------- ANIMATION ---------- */
+function animate(){
+    requestAnimationFrame(animate);
+    board.rotation.y += 0.001;
+    renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener("resize",()=>{
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+
+</body>
+</html>
